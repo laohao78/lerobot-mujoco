@@ -1,315 +1,212 @@
-# LeRobot Tutorial with MuJoCo
-This repository contains minimal examples for collecting demonstration data and training (or fine-tuning) vision language action models on custom datasets. 
+# 🤖 LeRobot Tutorial with MuJoCo
 
-## Table of Contents
-- [:pencil: Installation](#installation)
-- [:mega: Updates and Plans](#updates--plans)
-- [:video_game: 1. Collect Demonstration Data](#1-collect-demonstration-data)
-- [:movie_camera: 2. Playback Your Data](#2-playback-your-data)
-- [:fire: 3. Train Action-Chunking-Transformer (ACT)](#3-train-action-chunking-transformer-act)
-- [:pushpin: 4. Deploy ACT](#4-deploy-your-policy)
-- [:floppy_disk: 5-6. Language conditioned Environment.](#5-6-collect-data-and-visualize-in-lanugage-conditioned-environment)
-- [🤗 Models and Dataset](#models-and-dataset-)
-- [:zap:7.Train and deploy pi_0](#7-train-and-deploy-pi_0)
-- [:bulb:8.Train and deploy smolvla](#8-train-and-deploy-smolvla)
-- [:pencil: Acknowledgements](#acknowledgements)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-orange.svg" alt="License: Apache 2.0"></a>
+  <a href="https://github.com/jeongeun980906/lerobot-mujoco-tutorial"><img src="https://img.shields.io/badge/Based%20on-jeongeun980906%2Flerobot--mujoco--tutorial-gree.svg" alt="Based on jeongeun980906/lerobot-mujoco-tutorial"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-green.svg" alt="Python 3.10+"></a>
+  <a href="https://mujoco.readthedocs.io/"><img src="https://img.shields.io/badge/MuJoCo-3.1.6-red.svg" alt="MuJoCo 3.1.6"></a>
+</p>
 
-## Installation
-We have tested our environment on python 3.10. 
+🦾 这是一个基于 LeRobot 和 MuJoCo 的抓取放置任务复现仓库，包含数据采集、数据回放、ACT 训练与部署，以及 pi_0 和 SmolVLA 的训练/推理示例。
 
-I do **not** recommend installing lerobot package with `pip install lerobot`. This causes errors. 
+> “基于开源项目 ***https://github.com/jeongeun980906/lerobot-mujoco-tutorial*** 的复现”
 
-Install mujoco package dependencies and lerobot
-```
+## 📦 项目内容
+
+- 机械臂 teleoperation 采集示范数据
+- 回放与可视化采集到的数据
+- ACT 训练与仿真部署
+- 语言条件环境的数据采集与可视化
+- pi_0 和 SmolVLA 的训练与部署配置
+
+## 🗂 仓库结构
+
+- [1.collect_data.ipynb](1.collect_data.ipynb): 数据采集
+- [2.visualize_data.ipynb](2.visualize_data.ipynb): 数据回放与可视化
+- [3.train.ipynb](3.train.ipynb): ACT 训练
+- [4.deploy.ipynb](4.deploy.ipynb): ACT 部署
+- [5.language_env.ipynb](5.language_env.ipynb): 语言条件环境采集
+- [6.visualize_data.ipynb](6.visualize_data.ipynb): 语言条件数据可视化
+- [7.pi0.ipynb](7.pi0.ipynb): pi_0 部署
+- [8.smolvla.ipynb](8.smolvla.ipynb): SmolVLA 部署
+- [train_model.py](train_model.py): 统一训练入口
+- [pi0_omy.yaml](pi0_omy.yaml): pi_0 训练配置
+- [smolvla_omy.yaml](smolvla_omy.yaml): SmolVLA 训练配置
+
+## 🛠 安装
+
+测试环境：Python 3.10，MuJoCo 3.1.6。
+
+建议直接安装依赖，不要用 `pip install lerobot` 单独安装官方包，否则容易和当前仓库中的代码版本不一致。
+
+```bash
 pip install -r requirements.txt
 ```
-Make sure your mujoco version is **3.1.6**.
 
-Unzip the asset
-```
+解压示例资产：
+
+```bash
 cd asset/objaverse
 unzip plate_11.zip
 ```
 
-### Updates & Plans
+## 🚀 快速开始
 
-:white_check_mark: Viewer Update.
+### 1. 采集演示数据
 
-:white_check_mark: Add different mugs, plates for different language instructions.
+运行 [1.collect_data.ipynb](1.collect_data.ipynb)。任务是把 mug 放到 plate 上。
 
-:white_check_mark: Add pi_0 training and inference. 
+<img src="./media/teleop.gif" width="480" height="360" alt="teleoperation"></img>
 
-:white_check_mark: Add SmolVLA
+控制方式：
 
-## 1. Collect Demonstration Data
+- WASD: XY 平面移动
+- RF: Z 轴移动
+- QE: 俯仰/倾斜
+- 方向键: 其余旋转
+- Space: 切换夹爪开合
+- Z: 重置环境并丢弃当前 episode
 
-Run [1.collect_data.ipynb](1.collect_data.ipynb)
+数据中包含多视角图像与状态、动作信息，示例格式如下：
 
-Collect demonstration data for the given environment.
-The task is to pick a mug and place it on the plate. The environment recognizes the success if the mug is on the plate, gthe ripper opened, and the end-effector positioned above the mug.
-
-<img src="./media/teleop.gif" width="480" height="360">
-
-Use WASD for the xy plane, RF for the z-axis, QE for tilt, and ARROWs for the rest of rthe otations. 
-
-SPACEBAR will change your gripper's state, and Z key will reset your environment with discarding the current episode data.
-
-For overlayed images, 
-- Top Right: Agent View 
-- Bottom Right: Egocentric View
-- Top Left: Left Side View
-- Bottom Left: Top View
-
-The dataset is contained as follows:
-```
-fps = 20,
-features={
-    "observation.image": {
-        "dtype": "image",
-        "shape": (256, 256, 3),
-        "names": ["height", "width", "channels"],
-    },
-    "observation.wrist_image": {
-        "dtype": "image",
-        "shape": (256, 256, 3),
-        "names": ["height", "width", "channel"],
-    },
-    "observation.state": {
-        "dtype": "float32",
-        "shape": (6,),
-        "names": ["state"], # x, y, z, roll, pitch, yaw
-    },
-    "action": {
-        "dtype": "float32",
-        "shape": (7,),
-        "names": ["action"], # 6 joint angles and 1 gripper
-    },
-    "obj_init": {
-        "dtype": "float32",
-        "shape": (6,),
-        "names": ["obj_init"], # just the initial position of the object. Not used in training.
-    },
-},
-
+```python
+fps = 20
+features = {
+  "observation.image": {
+    "dtype": "image",
+    "shape": (256, 256, 3),
+    "names": ["height", "width", "channels"],
+  },
+  "observation.wrist_image": {
+    "dtype": "image",
+    "shape": (256, 256, 3),
+    "names": ["height", "width", "channels"],
+  },
+  "observation.state": {
+    "dtype": "float32",
+    "shape": (6,),
+    "names": ["state"],
+  },
+  "action": {
+    "dtype": "float32",
+    "shape": (7,),
+    "names": ["action"],
+  },
+  "obj_init": {
+    "dtype": "float32",
+    "shape": (6,),
+    "names": ["obj_init"],
+  },
+}
 ```
 
-This will make the dataset on './demo_data' folder, which will look like this,
-```
+采集后的数据会保存到 `./demo_data`，目录结构类似：
+
+```text
 .
 ├── data
-│   ├── chunk-000
-│   │   ├── episode_000000.parquet
-│   │   └── ...
-├── meta
-│   ├── episodes.jsonl
-│   ├── info.json
-│   ├── stats.json
-│   └── tasks.jsonl
-└── 
+│   └── chunk-000
+│       ├── episode_000000.parquet
+│       └── ...
+└── meta
+  ├── episodes.jsonl
+  ├── info.json
+  ├── stats.json
+  └── tasks.jsonl
 ```
 
-For convenience, we have added [Example Data](./demo_data_example/) to the repository. 
+仓库中还提供了 [示例数据](./demo_data_example/) 便于直接跑通流程。
 
-## 2. Playback Your Data
+### 2. 回放数据
 
-Run [2.visualize_data.ipynb](2.visualize_data.ipynb)
+运行 [2.visualize_data.ipynb](2.visualize_data.ipynb)。
 
-<img src="./media/data.gif" width="480" height="360"></img>
+<img src="./media/data.gif" width="480" height="360" alt="dataset playback"></img>
 
-Visualize your action based on the reconstructed simulation scene. 
+这个步骤会在重建的仿真场景里回放动作，并显示数据集中对应的叠加图像。
 
-The main simulation is replaying the action.
+### 3. 训练 ACT
 
-The overlayed images on the top right and bottom right are from the dataset. 
+运行 [3.train.ipynb](3.train.ipynb)。通常需要约 30 到 60 分钟，具体取决于数据量和显卡性能。
 
-## 3. Train Action-Chunking-Transformer (ACT)
+训练完成后，checkpoint 会保存在 `./ckpt/act_y`。
 
-Run [3.train.ipynb](3.train.ipynb)
+<img src="./media/inference.png" width="480" height="360" alt="act inference"></img>
 
-**This takes around 30~60 mins**.
+如果你遇到如下报错：
 
-Train the ACT model on your custom dataset. In this example, we set chunk_size as 10. 
-
-The trained checkpoint will be saved in './ckpt/act_y' folder.
-
-To evaluate the policy on the dataset, you can calculate the error between ground-truth actions from the dataset.
-
-<image src="./media/inference.png"  width="480" height="360">
-
-<details>
-    <summary>PicklingError: Can't pickle <function <lambda> at 0x131d1bd00>: attribute lookup <lambda> on __main__ failed</summary>
-If you have a pickling error, 
-        
-```
-PicklingError: Can't pickle <function <lambda> at 0x131d1bd00>: attribute lookup <lambda> on __main__ failed
+```text
+PicklingError: Can't pickle <function <lambda> at ...>: attribute lookup <lambda> on __main__ failed
 ```
 
-Please set your num_workers as 0, like, 
+把 DataLoader 的 `num_workers` 改成 `0` 即可。
 
-```
-dataloader = torch.utils.data.DataLoader(
-    dataset,
-    num_workers=0, # 4
-    batch_size=64,
-    shuffle=True,
-    pin_memory=device.type != "cpu",
-    drop_last=True,
-)
-```
-</details>
+### 4. 部署 ACT
 
-## 4. Deploy your Policy
+运行 [4.deploy.ipynb](4.deploy.ipynb)。如果你不打算本地训练，也可以直接下载已有 checkpoint 进行部署。
 
-Run [4.deploy.ipynb](4.deploy.ipynb)
+<img src="./media/rollout.gif" width="480" height="360" alt="act rollout"></img>
 
-You can download checkpoint from [google drive](https://drive.google.com/drive/folders/1UqxqUgGPKU04DkpQqSWNgfYMhlvaiZsp?usp=sharing) if you don't have gpu to train your model.
+### 5. 语言条件环境
 
-<img src="./media/rollout.gif" width="480" height="360" controls></img>
+- [5.language_env.ipynb](5.language_env.ipynb): 采集语言条件数据
+- [6.visualize_data.ipynb](6.visualize_data.ipynb): 可视化采集数据
 
-Deploy trained policy in simulation.
+<img src="./media/data_v2.gif" width="480" height="360" alt="language conditioned data"></img>
 
+## 🤗 pi_0 与 SmolVLA
 
-## 5-6. Collect data and visualize in lanugage conditioned environment
+### pi_0
 
-- [5.language_env.ipynb](5.language_env.ipynb): Collect Dataset with keyboard teleoperation. The command is same as first environment.
-- [6.visualize_data.ipynb](6.visualize_data.ipynb): Visualize Collected Data
+- 训练入口：[train_model.py](train_model.py)
+- 配置文件：[pi0_omy.yaml](pi0_omy.yaml)
+- 部署 notebook：[7.pi0.ipynb](7.pi0.ipynb)
 
+训练命令：
 
-### Environment
-**Data**
-
-<img src="./media/data_v2.gif" width="480" height="360" controls></img>
-
-
-## Models and Dataset 🤗
-<table>
-  <tr>
-    <th> Model 🤗 </th>
-    <th> Dataset  🤗</th>
-    </tr>
-    <tr>
-        <td> <a href="https://huggingface.co/Jeongeun/omy_pnp_pi0"> pi_0 finetuned </a></td>
-        <td> <a href="https://huggingface.co/datasets/Jeongeun/omy_pnp_language"> dataset </a></td>
-    </tr>
-    <tr>
-        <td> <a href="https://huggingface.co/Jeongeun/omy_pnp_smolvla"> smolvla finetuned </td>
-        <td>  same dataset</td>
-    </tr>
-</table>
-
-## 7. Train and Deploy pi_0
-- [train_model.py](train_model.py): Training script
-- [pi0_omy.yaml](pi0_omy.yaml): Training configuration file
-- [7.pi0.ipynb](7.pi0.ipynb): Policy deployment
-
-
-
-### Training Scripts
-```
+```bash
 python train_model.py --config_path pi0_omy.yaml
 ```
 
+训练日志与 rollout 示例：
 
+<img src="./media/rollout2.gif" width="480" height="360" alt="pi0 rollout"></img>
+<img src="./media/wandb.png" width="480" height="360" alt="pi0 wandb"></img>
 
-### Rollout of trained policy
+### SmolVLA
 
-<img src="./media/rollout2.gif" width="480" height="360" controls></img>
+- 训练入口：[train_model.py](train_model.py)
+- 配置文件：[smolvla_omy.yaml](smolvla_omy.yaml)
+- 部署 notebook：[8.smolvla.ipynb](8.smolvla.ipynb)
 
+训练命令：
 
-### Train logs
-
-<image src="./media/wandb.png"  width="480" height="360">
-
-### Configuration File
-```
-dataset:
-  repo_id: omy_pnp_language # Repository ID
-  root: ./demo_data_language # Your root for data file!
-policy:
-  type : pi0
-  chunk_size: 5
-  n_action_steps: 5
-  
-save_checkpoint: true
-output_dir: ./ckpt/pi0_omy <- Save directory
-batch_size: 16
-job_name : pi0_omy
-resume: false 
-seed : 42
-num_workers: 8
-steps: 20_000
-eval_freq: -1 # No evaluation
-log_freq: 50
-save_checkpoint: true
-save_freq: 10_000
-use_policy_training_preset: true
-  
-wandb:
-  enable: true
-  project: pi0_omy
-  entity: <your_wandb_entity>
-  disable_artifact: true
-```
-
-## 8. Train and Deploy Smolvla
-
-- [train_model.py](train_model.py): Training script
-- [smolvla_omy.yaml](smolvla_omy.yaml): Training configuration file
-- [8.smolvla.ipynb](8.smolvla.ipynb): Policy deployment
-
-
-
-### Training Scripts
-```
+```bash
 python train_model.py --config_path smolvla_omy.yaml
 ```
 
+训练日志与 rollout 示例：
 
+<img src="./media/rollout3.gif" width="480" height="360" alt="smolvla rollout"></img>
+<img src="./media/wandb2.png" width="480" height="360" alt="smolvla wandb"></img>
 
-### Rollout of trained policy
+## 🔌 离线使用说明
 
-<img src="./media/rollout3.gif" width="480" height="360" controls></img>
+如果你在没有网络的环境里运行 pi_0 或 SmolVLA，请确保相关模型文件已经放在本地，并在对应 notebook 里使用本地路径加载。这样可以避免默认从 Hugging Face Hub 拉取模型或 tokenizer。
 
+## 🔎 参考数据与模型
 
-### Train logs
+- pi_0 finetuned: [Jeongeun/omy_pnp_pi0](https://huggingface.co/Jeongeun/omy_pnp_pi0)
+- SmolVLA finetuned: [Jeongeun/omy_pnp_smolvla](https://huggingface.co/Jeongeun/omy_pnp_smolvla)
+- Dataset: [Jeongeun/omy_pnp_language](https://huggingface.co/datasets/Jeongeun/omy_pnp_language)
 
-<image src="./media/wandb2.png"  width="480" height="360">
+## 🙏 致谢
 
-### Configuration File
-```
-dataset:
-  repo_id: omy_pnp_language # Repository ID
-  root: ./demo_data_language # Your root for data file!
-policy:
-  type : smolvla
-  chunk_size: 5
-  n_action_steps: 5
-  device: cuda
-  
-save_checkpoint: true
-output_dir: ./ckpt/smolvla_omy # Save directory
-batch_size: 16
-job_name : smolvla_omy
-resume: false 
-seed : 42
-num_workers: 8
-steps: 20_000
-eval_freq: -1 # No evaluation
-log_freq: 50
-save_checkpoint: true
-save_freq: 10_000
-use_policy_training_preset: true
-  
-wandb:
-  enable: true
-  project: smolvla_omy
-  entity: <your_wandb_entity>
-  disable_artifact: true
-```
+- 机器人本体资产来自 [robotis_mujoco_menagerie](https://github.com/ROBOTIS-GIT/robotis_mujoco_menagerie/tree/main)
+- [MuJoCo parser](./mujoco_env/mujoco_parser.py) 改自 [yet-another-mujoco-tutorial-v3](https://github.com/sjchoi86/yet-another-mujoco-tutorial-v3)
+- 训练与数据处理流程参考了 [LeRobot examples](https://github.com/huggingface/lerobot/tree/main/examples)
+- plate 与 mug 资产来自 [Objaverse](https://objaverse.allenai.org/)
 
+## 📝 说明
 
-## Acknowledgements
-- The asset for the robotis-omy manipulator is from [robotis_mujoco_menagerie](https://github.com/ROBOTIS-GIT/robotis_mujoco_menagerie/tree/main).
-- The [MuJoco Parser Class](./mujoco_env/mujoco_parser.py) is modified from [yet-another-mujoco-tutorial](https://github.com/sjchoi86/yet-another-mujoco-tutorial-v3). 
-- We refer to original tutorials from [lerobot examples](https://github.com/huggingface/lerobot/tree/main/examples).  
-- The assets for plate and mug is from [Objaverse](https://objaverse.allenai.org/).
+本仓库为个人复现与学习项目，不代表原始项目官方仓库。
