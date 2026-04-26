@@ -1,0 +1,29 @@
+dataset:
+  repo_id: omy_pnp_language # Repository ID
+  root: ./omy_pnp_language # Your root for data file!
+policy:
+  type : smolvla
+  chunk_size: 5
+  n_action_steps: 5
+  device: cuda
+  
+save_checkpoint: true
+output_dir: ./ckpt/smolvla_omy # Save directory
+batch_size: 16
+job_name : smolvla_omy
+resume: false 
+seed : 42
+num_workers: 8
+steps: 20_000
+eval_freq: -1 # No evaluation
+log_freq: 50
+save_checkpoint: true
+save_freq: 10_000
+use_policy_training_preset: true
+  
+wandb:
+  enable: false
+  # enable: true
+  # project: smolvla_omy
+  # entity: <your_wandb_entity>
+  # disable_artifact: true

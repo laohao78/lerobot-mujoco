@@ -1,0 +1,18 @@
+.ipynb_checkpoints
+.venv
+wandb
+asset/objaverse/plate_11
+#lerobot
+
+ckpt
+
+demo_data
+demo_data_language
+omy_pnp_language
+
+# 模型权重目录
+omy_pnp_pi0/
+paligemma-3b-pt-224/
+
+omy_pnp_smolvla/
+SmolVLM2-500M-Video-Instruct/
